@@ -44,7 +44,10 @@ class MainActivity:Activity(){
  }
  private fun show(){
   val entries=ReminderStore.all(this).sortedBy{it.time}
-  val scroll=ScrollView(this).apply{fillViewport=true}
+  val scroll = ScrollView(this).apply {
+    isFillViewport = true
+}
+
   root=LinearLayout(this).apply{
    orientation=LinearLayout.VERTICAL;gravity=if(entries.isEmpty())Gravity.CENTER else Gravity.TOP
    setPadding(dp(22),dp(30),dp(22),dp(32));setBackgroundColor(colors()[0])
