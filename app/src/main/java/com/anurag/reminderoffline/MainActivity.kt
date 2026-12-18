@@ -4,6 +4,8 @@ import android.Manifest
 import android.app.*
 import android.content.*
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.*
 import android.provider.Settings
 import android.view.*
@@ -21,24 +23,69 @@ class MainActivity:Activity(){
   show()
  }
  override fun onResume(){super.onResume();if(::root.isInitialized)show()}
- private fun txt(s:String,size:Float=16f)=TextView(this).apply{text=s;textSize=size;setTextColor(if(theme==0)Color.rgb(26,40,62) else Color.WHITE);setPadding(12,12,12,12)}
- private fun btn(s:String,action:()->Unit)=Button(this).apply{text=s;setOnClickListener{action()}}
+ private fun dp(n:Int)=(n*resources.displayMetrics.density).toInt()
+ private fun colors():IntArray=when(theme){
+  1->intArrayOf(Color.rgb(12,20,35),Color.rgb(26,37,57),Color.WHITE,Color.rgb(164,180,203),Color.rgb(105,129,255))
+  2->intArrayOf(Color.BLACK,Color.rgb(13,13,13),Color.WHITE,Color.rgb(190,190,190),Color.rgb(118,169,255))
+  else->intArrayOf(Color.rgb(242,246,253),Color.WHITE,Color.rgb(25,39,64),Color.rgb(99,115,140),Color.rgb(57,98,236))
+ }
+ private fun rounded(color:Int,radius:Int=20):GradientDrawable=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
+ private fun label(s:String,size:Float=16f,bold:Boolean=false,muted:Boolean=false)=TextView(this).apply{
+  text=s;textSize=size;setTextColor(if(muted)colors()[3] else colors()[2]);
+  if(bold)setTypeface(null,Typeface.BOLD)
+  gravity=Gravity.CENTER_HORIZONTAL
+  setPadding(dp(8),dp(5),dp(8),dp(5))
+ }
+ private fun action(s:String,color:Int,click:()->Unit)=TextView(this).apply{
+  text=s;textSize=16f;setTypeface(null,Typeface.BOLD);setTextColor(Color.WHITE);gravity=Gravity.CENTER
+  background=rounded(color,16);setPadding(dp(15),dp(16),dp(15),dp(16))
+  isClickable=true;isFocusable=true;setOnClickListener{click()}
+  val lp=LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(12);layoutParams=lp
+ }
  private fun show(){
-  val scroll=ScrollView(this);root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(20,32,20,32);setBackgroundColor(when(theme){1->Color.rgb(17,24,39);2->Color.BLACK;else->Color.rgb(244,247,252)})};scroll.addView(root);setContentView(scroll)
-  root.addView(txt("✦ Smart Reminder",28f));root.addView(txt("Anurag R&D  •  V3 Offline",14f))
-  root.addView(txt("Your reminders stay on this phone. No internet or Firebase needed.",13f))
-  root.addView(btn("+ Add Reminder"){add()})
-  root.addView(btn("Theme: ${listOf("Light","Dark","Battery Saving")[theme]}"){theme=(theme+1)%3;getPreferences(MODE_PRIVATE).edit().putInt("theme",theme).apply();show()})
-  if(Build.VERSION.SDK_INT>=31)root.addView(btn("Allow precise alarms in Android settings"){
-   startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply{data=android.net.Uri.parse("package:$packageName")})
-  })
-  root.addView(txt("Upcoming alarms",21f))
   val entries=ReminderStore.all(this).sortedBy{it.time}
-  if(entries.isEmpty())root.addView(txt("No reminders yet. Add one above."))
-  entries.forEach{r->
-   val row=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(4,12,4,12)}
-   row.addView(txt("🔔 ${r.title}",19f));row.addView(txt("${formatter.format(Date(r.time))} • ${r.repeat}",13f))
-   row.addView(btn("Delete") { ReminderStore.remove(this,r.id);show() });root.addView(row)
+  val scroll=ScrollView(this).apply{fillViewport=true}
+  root=LinearLayout(this).apply{
+   orientation=LinearLayout.VERTICAL;gravity=if(entries.isEmpty())Gravity.CENTER else Gravity.TOP
+   setPadding(dp(22),dp(30),dp(22),dp(32));setBackgroundColor(colors()[0])
+  }
+  scroll.addView(root);setContentView(scroll)
+  val header=LinearLayout(this).apply{
+   orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
+   background=rounded(colors()[1],24);setPadding(dp(14),dp(25),dp(14),dp(24))
+  }
+  header.addView(label("⏰",42f))
+  header.addView(label("Smart Reminder",27f,true))
+  header.addView(label("ANURAG R&D  •  OFFLINE V3",12f,false,true))
+  header.addView(label("Simple reminders. Right on time.",14f,false,true))
+  root.addView(header,LinearLayout.LayoutParams(-1,-2))
+  root.addView(action("＋  Add Reminder",colors()[4]){add()})
+  root.addView(action("◐  Theme: ${listOf("Light","Dark","Battery Saving")[theme]}",Color.rgb(114,79,185)){
+   theme=(theme+1)%3;getPreferences(MODE_PRIVATE).edit().putInt("theme",theme).apply();show()
+  })
+  if(Build.VERSION.SDK_INT>=31){
+   val am=getSystemService(AlarmManager::class.java)
+   if(!am.canScheduleExactAlarms())root.addView(action("⚙  Enable Precise Alarms",Color.rgb(18,139,137)){
+    startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply{data=android.net.Uri.parse("package:$packageName")})
+   })
+  }
+  val section=LinearLayout(this).apply{
+   orientation=LinearLayout.VERTICAL;background=rounded(colors()[1],20)
+   setPadding(dp(14),dp(17),dp(14),dp(17))
+  }
+  val sectionLp=LinearLayout.LayoutParams(-1,-2);sectionLp.topMargin=dp(18)
+  root.addView(section,sectionLp)
+  section.addView(label("Upcoming Reminders  •  ${entries.size}",18f,true))
+  if(entries.isEmpty())section.addView(label("No reminders yet. Tap Add Reminder to begin.",14f,false,true))
+  entries.forEach { r ->
+   val card=LinearLayout(this).apply{
+    orientation=LinearLayout.VERTICAL;background=rounded(colors()[0],14)
+    setPadding(dp(12),dp(12),dp(12),dp(12))
+   }
+   val lp=LinearLayout.LayoutParams(-1,-2);lp.topMargin=dp(10);section.addView(card,lp)
+   card.addView(label("🔔  ${r.title}",17f,true))
+   card.addView(label("${formatter.format(Date(r.time))}  •  ${r.repeat}",13f,false,true))
+   card.addView(action("Delete",Color.rgb(191,67,82)){ReminderStore.remove(this,r.id);show()})
   }
  }
  private fun add(){
